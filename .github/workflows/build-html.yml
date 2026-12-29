@@ -26,6 +26,58 @@ jobs:
           unzip -j /tmp/freedoom.zip '*/freedoom1.wad' '*/COPYING.txt' -d /tmp/freedoom
           cp /tmp/freedoom/freedoom1.wad wasm/fs/
 
+      - name: Ajouter les boutons tactiles
+        run: |
+          cat > /tmp/touch.html <<'FIN'
+          <style>
+          .tc{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:8px;font:bold 18px sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;pointer-events:none}
+          .tc div{display:grid;gap:6px;margin-top:8px}
+          .tc button{pointer-events:auto;touch-action:none;height:52px;min-width:0;padding:0;border:1px solid #999;border-radius:10px;background:rgba(80,80,80,.55);color:#fff;font:inherit}
+          .tc button.on{background:rgba(200,120,40,.85)}
+          .tc .top{grid-template-columns:repeat(4,1fr)}
+          .tc .arms{grid-template-columns:repeat(7,1fr)}
+          .tc .move{grid-template-columns:repeat(3,1fr) 12px repeat(2,1fr)}
+          .tc .move button{height:64px;font-size:14px;overflow:hidden}
+          @media (orientation:landscape){.tc button{height:34px;opacity:.6;font-size:13px}.tc .move button{height:44px}.tc .move{grid-template-columns:repeat(3,64px) 1fr repeat(2,80px)}}
+          </style>
+          <div class="tc">
+          <div class="top"><button data-k="esc">MENU</button><button data-k="enter">OK</button><button data-k="y">OUI</button><button data-k="tab">CARTE</button></div>
+          <div class="arms"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button></div>
+          <div class="move"><button data-k="sl">&#8676;</button><button data-k="fw">&#9650;</button><button data-k="sr">&#8677;</button><span></span><button data-k="use">OUVRIR</button><button data-k="run">COURIR</button></div>
+          <div class="move"><button data-k="tl">&#9664;</button><button data-k="bw">&#9660;</button><button data-k="tr">&#9654;</button><span></span><button data-k="fire" style="grid-column:span 2">TIRER</button></div>
+          </div>
+          <script>
+          (function(){
+            var K={esc:[["Escape","Escape",27]],enter:[["Enter","Enter",13]],y:[["y","KeyY",89]],tab:[["Tab","Tab",9]],
+              fw:[["w","KeyW",87],["ArrowUp","ArrowUp",38]],bw:[["s","KeyS",83],["ArrowDown","ArrowDown",40]],
+              sl:[["a","KeyA",65]],sr:[["d","KeyD",68]],tl:[["ArrowLeft","ArrowLeft",37]],tr:[["ArrowRight","ArrowRight",39]],
+              fire:[["Control","ControlRight",17,2]],use:[[" ","Space",32]],run:[["Shift","ShiftRight",16,2]]};
+            for(var i=1;i<8;i++)K[i]=[[""+i,"Digit"+i,48+i]];
+            function send(type,name){
+              K[name].forEach(function(k){
+                window.dispatchEvent(new KeyboardEvent(type,{key:k[0],code:k[1],keyCode:k[2],which:k[2],location:k[3]||0,bubbles:true,cancelable:true}));
+              });
+            }
+            document.querySelectorAll(".tc button").forEach(function(b){
+              var down=false,n=b.dataset.k;
+              function up(){if(down){down=false;b.classList.remove("on");send("keyup",n);}}
+              b.addEventListener("pointerdown",function(e){e.preventDefault();b.setPointerCapture(e.pointerId);if(!down){down=true;b.classList.add("on");send("keydown",n);}});
+              ["pointerup","pointercancel","lostpointercapture"].forEach(function(t){b.addEventListener(t,up);});
+              b.addEventListener("contextmenu",function(e){e.preventDefault();});
+            });
+          })();
+          </script>
+          FIN
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("wasm/shell.html")
+          s = p.read_text()
+          extra = Path("/tmp/touch.html").read_text()
+          assert "{{{ SCRIPT }}}" in s
+          s = s.replace("<head>", '<head>\n<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">', 1)
+          p.write_text(s.replace("{{{ SCRIPT }}}", extra + "\n{{{ SCRIPT }}}"))
+          PY
+
       - uses: mymindstorm/setup-emsdk@v14
 
       - name: Compiler en un seul fichier HTML
