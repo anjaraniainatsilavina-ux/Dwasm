@@ -1,0 +1,43 @@
+name: Dwasm en HTML hors ligne
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Outils
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake libsdl2-dev
+
+      - name: Generer prboomx.wad
+        run: |
+          cmake -S . -B build_native -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build_native --target prboomwad -j"$(nproc)"
+          cp build_native/prboomx.wad wasm/fs/
+
+      - name: Ajouter Freedoom (jeu libre)
+        run: |
+          curl -fL -o /tmp/freedoom.zip https://github.com/freedoom/freedoom/releases/download/v0.13.0/freedoom-0.13.0.zip
+          unzip -j /tmp/freedoom.zip '*/freedoom1.wad' '*/COPYING.txt' -d /tmp/freedoom
+          cp /tmp/freedoom/freedoom1.wad wasm/fs/
+
+      - uses: mymindstorm/setup-emsdk@v14
+
+      - name: Compiler en un seul fichier HTML
+        run: |
+          emcmake cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSINGLE_HTML_FILE=1 -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build -j"$(nproc)"
+          cp build/index.html dwasm-offline.html
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dwasm-offline
+          path: |
+            dwasm-offline.html
+            /tmp/freedoom/COPYING.txt
+            COPYING
